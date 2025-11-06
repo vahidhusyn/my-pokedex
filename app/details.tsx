@@ -1,151 +1,164 @@
-import { useLocalSearchParams, Stack } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, Image, View, StyleSheet } from "react-native";
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, Text, Image, View, StyleSheet, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import StatBar from "./StatBar";
 
-
-
-
 export default function Details() {
+  const params = useLocalSearchParams();
 
-    const {name,image,type,bgColor,height,weight,hp,attack,defense,special_attack,special_defense,speed } = useLocalSearchParams();
-    // console.log("Params:", hp);
+  // ✅ Safely extract and cast params
+  const name = (params.title as string) || (params.name as string) || "N/A";
+  const image = params.imageUrl as string;
+  const type = (params.type as string) || "N/A";
+  const bgColor = (params.bgColor as string) || "#ccc";
+  const height = Number(params.height) || 0;
+  const weight = Number(params.weight) || 0;
+  const hp = Number(params.hp) || 0;
+  const attack = Number(params.attack) || 0;
+  const defense = Number(params.defense) || 0;
+  const special_attack = Number(params.special_attack) || 0;
+  const special_defense = Number(params.special_defense) || 0;
+  const speed = Number(params.speed) || 0;
 
-    const [pokemonInfo, setPokemonInfo] = useState();
-    const params = useLocalSearchParams();
-    const pokemonName = params.name[0].toUpperCase() + params.name.slice(1); 
-    const typeName = params.type[0].toUpperCase() + params.type.slice(1); 
+  const pokemonName = name ? name[0].toUpperCase() + name.slice(1) : "";
+  const typeName = type ? type[0].toUpperCase() + type.slice(1) : "";
 
-    useEffect(()=>{
-        fetchPokemonByName(pokemonName as string);
-    },[])
+  const [description, setDescription] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(true);
 
-    async function fetchPokemonByName(name:string) {
-        try {
-            const response = await fetch(
-        `https://pokeapi.co/api/v2/pokemon-species/${name}`)
-            
-            const data = await response.json();
-            const pikachu_sprite_url = data["flavor_text_entries"][10]["flavor_text"];
-            setPokemonInfo(pikachu_sprite_url.replace(/[\r\n]+/gm, " "));
-            // console.log(JSON.stringify(pikachu_sprite_url,null,2));
-            
+  console.log(params);
 
-        } catch (e) {
-            console.log(e);
-        }
+  // ✅ Fetch Pokémon flavor text
+  useEffect(() => {
+    if (pokemonName) fetchPokemonSpecies(pokemonName);
+  }, [pokemonName]);
+
+  async function fetchPokemonSpecies(name: string) {
+    try {
+      const response = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${name.toLowerCase()}`);
+      const data = await response.json();
+      const flavor = data.flavor_text_entries.find((entry: any) => entry.language.name === "en");
+      setDescription(flavor?.flavor_text.replace(/[\r\n\f]+/g, " ") || "No description available.");
+    } catch (e) {
+      console.log("Error fetching species info:", e);
+      setDescription("No description found.");
+    } finally {
+      setLoading(false);
     }
-    
-    return (
-        <SafeAreaView>
-        <ScrollView 
+  }
+
+  return (
+    <SafeAreaView>
+      <ScrollView
         contentContainerStyle={{
-            gap:10,
-            padding:20,
-            backgroundColor:bgColor + "50",
-            borderRadius:20,
-            margin:10,
-        }}>
-            
-            <Text style={{ fontSize: 20, fontWeight: 'bold',textAlign:'center'}}>{pokemonName} Details</Text>
-            
-            <Image source={{ uri: image as string }} style={{ width: 200, height: 200,backgroundColor:"#ffffff80", borderColor:"#000", borderWidth:2,paddingBottom:10,marginBottom:10,alignSelf:"center" }} />
+          gap: 10,
+          paddingHorizontal: 20,
+          paddingVertical:20,
+          backgroundColor: bgColor + "80",
+          borderRadius: 20,
+          marginHorizontal: 10,
+          
+        }}
+      >
+        <Text style={styles.title}>{pokemonName} Details</Text>
 
-            <View style={styles.container}>
-                <View style={styles.item}>
-                    <Text style={{ fontSize: 15,textAlign:"center"}}>Name: {pokemonName}</Text>
-                </View>
-                <View style={styles.item}>
-                    <Text style={{ fontSize: 15,color:bgColor as string,textAlign:"center"}}>Type: {typeName}</Text>
-                </View>
+        <Image
+          source={{ uri: image }}
+          style={styles.image}
+        />
 
-                <View style={styles.item}>
-                    <Text style={{ fontSize:15,textAlign:"center"}}>Weight: {weight}</Text>
-                </View>
-                <View style={styles.item}>
-                   <Text style={{ fontSize:15, textAlign:"center"}}>Height: {height}</Text>
-                </View>
-            </View>
+        <View style={styles.container}>
+          <View style={styles.item}>
+            <Text style={styles.infoText}>Name: {pokemonName}</Text>
+          </View>
+          <View style={styles.item}>
+            <Text style={[styles.infoText, { color: bgColor }]}>Type: {typeName}</Text>
+          </View>
+          <View style={styles.item}>
+            <Text style={styles.infoText}>Weight: {weight}</Text>
+          </View>
+          <View style={styles.item}>
+            <Text style={styles.infoText}>Height: {height}</Text>
+          </View>
+        </View>
 
-            <Text style={{textAlign:"left",fontWeight:"bold"}}>Base Stats:</Text>
+        <Text style={styles.sectionTitle}>Base Stats:</Text>
 
-            <View style={styles.container}>
-                <View style={styles.item}>
-                    <StatBar
-                        statName="HP"
-                        statValue={Number(hp) || 0}
-                        maxValue={255}
-                        typeColor={bgColor as string}
-                    />
-                </View>
-                <View style={styles.item}>
-                    <StatBar
-                        statName="attack"
-                        statValue={Number(attack) || 0}
-                        maxValue={190}
-                        typeColor={bgColor as string}
-                    />
-                </View>
+        <View style={styles.container}>
+          <View style={styles.item}>
+            <StatBar statName="HP" statValue={hp} maxValue={255} typeColor={bgColor} />
+          </View>
+          <View style={styles.item}>
+            <StatBar statName="Attack" statValue={attack} maxValue={190} typeColor={bgColor} />
+          </View>
+          <View style={styles.item}>
+            <StatBar statName="Defense" statValue={defense} maxValue={230} typeColor={bgColor} />
+          </View>
+          <View style={styles.item}>
+            <StatBar statName="S. Attack" statValue={special_attack} maxValue={194} typeColor={bgColor} />
+          </View>
+          <View style={styles.item}>
+            <StatBar statName="S. Defense" statValue={special_defense} maxValue={230} typeColor={bgColor} />
+          </View>
+          <View style={styles.item}>
+            <StatBar statName="Speed" statValue={speed} maxValue={200} typeColor={bgColor} />
+          </View>
+        </View>
 
-                <View style={styles.item}>
-                    <StatBar
-                statName="defense"
-                statValue={Number(defense) || 0}
-                maxValue={230}
-                typeColor={bgColor as string}
-            />
-                </View>
-                <View style={styles.item}>
-                    <StatBar
-                statName="S. Attack"
-                statValue={Number(special_attack) || 0}
-                maxValue={194}
-                typeColor={bgColor as string}
-            />
-                </View>
-
-                <View style={styles.item}>
-                    <StatBar
-                statName="S. Defense"
-                statValue={Number(special_defense) || 0}
-                maxValue={230}
-                typeColor={bgColor as string}
-            />
-                </View>
-                <View style={styles.item}>
-                    <StatBar
-                        statName="speed"
-                        statValue={Number(speed) || 0}
-                        maxValue={200}
-                        typeColor={bgColor as string}
-                    />
-                </View>
-            </View>
-            
-            <Text style={{ fontSize: 15, marginTop: 2, textAlign:"left", fontWeight:"bold"}}>Description: </Text>
-            <Text style={{fontWeight:"normal"}}>{pokemonInfo}</Text>
-            
-            
-            {/* <Text style={{textAlign:"center"}} >{pokemonName} Details</Text>
-            <Image source={{uri:pokemonInfo}} style={{width:200,height:200}}/> */}
-        </ScrollView>
-        </SafeAreaView>
-        
-    );
+        <Text style={styles.sectionTitle}>Description:</Text>
+        {loading ? (
+          <ActivityIndicator size="small" color={bgColor} style={{ marginTop: 10 }} />
+        ) : (
+          <Text style={styles.descText}>{description}</Text>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
+  title: {
+    fontSize: 22,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 10,
+  },
+  image: {
+    width: 200,
+    height: 200,
+    alignSelf: "center",
+    backgroundColor: "#ffffff90",
+    borderColor: "#000",
+    borderWidth: 2,
+    borderRadius: 20,
+    marginBottom: 15,
+  },
   container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between', // Adjust as needed for spacing
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
   },
   item: {
-    width: '49%', // Approximately 50% for two columns, adjust for spacing
-    backgroundColor: '#f0f0f0',
-    marginBottom: 2,
-    borderRadius: 5,
-    padding:5
+    width: "49%",
+    backgroundColor: "#f8f8f8",
+    marginBottom: 4,
+    borderRadius: 6,
+    padding: 5,
+  },
+  infoText: {
+    fontSize: 15,
+    textAlign: "center",
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  descText: {
+    fontSize: 14,
+    color: "#333",
+    lineHeight: 20,
   },
 });
